@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1024, initial-scale=1.0">
+<title>TVING 자막 드롭메뉴 프로토타입</title>
+<style>
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css');
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  width: 1133px;
+  min-height: 744px;
+  background: #000;
+}
+
+.player {
+  position: relative;
+  width: 1133px;
+  height: 744px;
+  font-family: 'Pretendard', -apple-system, 'Noto Sans KR', sans-serif;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* ─── BACKGROUND ─── */
+.player-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ─── 클릭 트리거 영역 ─── */
+/* 92×20px, bottom: 28px, left: 426px */
+.cc-trigger {
+  position: absolute;
+  bottom: 28px;
+  left: 426px;
+  width: 92px;
+  height: 20px;
+  cursor: pointer;
+  z-index: 10;
+  background: rgba(255, 0, 0, 0.4);
+}
+
+/* ─── DROPDOWN SHEET 공통 ─── */
+.sheet {
+  position: absolute;
+  width: 260px;
+  background: #27272E;
+  border-radius: 20px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.6), 0 2px 8px rgba(0,0,0,0.4);
+  overflow: hidden;
+  z-index: 300;
+
+  clip-path: inset(100% 100% 0% 0% round 20px);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    clip-path 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity   0.18s ease;
+}
+
+/* 자막 설정용: 좌상단 기준 → 아래·우로 펼쳐짐 */
+.sheet.sheet-top {
+  clip-path: inset(0% 100% 100% 0% round 20px);
+}
+
+/* 열린 상태 */
+.sheet.sheet-in {
+  clip-path: inset(0% 0% 0% 0% round 20px);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ─── SHEET HEADER ─── */
+.sheet-hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 20px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  flex-shrink: 0;
+}
+
+.sheet-title {
+  flex: 1;
+  font-size: 18px;
+  font-weight: 700;
+  color: white;
+  line-height: 1.4;
+}
+
+.sheet-action-btn {
+  background: none;
+  border: none;
+  color: #14D8FF;
+  font-size: 15px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  padding: 6px 0;
+  transition: opacity 0.15s;
+}
+
+.sheet-action-btn:active { opacity: 0.6; }
+.sheet-action-btn.sett-active { color: #ffffff; opacity: 0.5; }
+
+/* ─── LIST ─── */
+.sheet-list {
+  overflow-y: auto;
+  max-height: 520px;
+  padding: 4px 6px;
+}
+
+.sheet-list::-webkit-scrollbar { width: 4px; }
+.sheet-list::-webkit-scrollbar-track { background: transparent; }
+.sheet-list::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,0.15);
+  border-radius: 100px;
+}
+
+.list-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 11px 14px;
+  cursor: pointer;
+  border-radius: 10px;
+  transition: background 0.12s;
+}
+
+.list-item:active { background: rgba(255,255,255,0.08); }
+
+.item-label {
+  flex: 1;
+  font-size: 16px;
+  color: rgba(255,255,255,0.88);
+  line-height: 1.5;
+}
+
+.list-item.selected .item-label {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.item-check {
+  width: 22px; height: 22px;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.list-item.selected .item-check { opacity: 1; }
+
+/* ─── SETTINGS SHEET BODY ─── */
+.sheet-spacer { height: 12px; }
+
+.sheet-body {
+  padding: 8px 20px 24px;
+}
+
+.sheet-desc {
+  font-size: 15px;
+  color: rgba(255,255,255,0.65);
+  line-height: 1.65;
+}
+
+.clr-blue { color: #14D8FF; }
+
+</style>
+</head>
+<body>
+
+<div class="player" id="player">
+
+  <!-- 배경 -->
+  <img class="player-bg-img" src="Img/적용.png" alt="">
+
+  <!-- 자막 및 음성 클릭 영역: 92×20px, bottom 28px, left 426px -->
+  <div class="cc-trigger" id="cc-trigger"></div>
+
+  <!-- ══════════════════════════ -->
+  <!-- SHEET 1: 자막 언어        -->
+  <!-- ══════════════════════════ -->
+  <div class="sheet" id="sheet-cc">
+    <div class="sheet-hd">
+      <span class="sheet-title">자막 언어</span>
+      <button class="sheet-action-btn" id="open-settings-btn">자막 설정</button>
+    </div>
+    <div class="sheet-list" id="subtitle-list">
+      <div class="list-item selected" data-val="none">
+        <span class="item-label">사용안함</span>
+        <svg class="item-check" viewBox="0 0 24 24" fill="none">
+          <path d="M5 12l5 5L19 7" stroke="#14D8FF" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="list-item" data-val="ko">
+        <span class="item-label">한국어</span>
+        <svg class="item-check" viewBox="0 0 24 24" fill="none">
+          <path d="M5 12l5 5L19 7" stroke="#14D8FF" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="list-item" data-val="ko-desc">
+        <span class="item-label">한국어 - 해설자막</span>
+        <svg class="item-check" viewBox="0 0 24 24" fill="none">
+          <path d="M5 12l5 5L19 7" stroke="#14D8FF" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="list-item" data-val="en">
+        <span class="item-label">영어</span>
+        <svg class="item-check" viewBox="0 0 24 24" fill="none">
+          <path d="M5 12l5 5L19 7" stroke="#14D8FF" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="list-item" data-val="ja">
+        <span class="item-label">일본어</span>
+        <svg class="item-check" viewBox="0 0 24 24" fill="none">
+          <path d="M5 12l5 5L19 7" stroke="#14D8FF" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="list-item" data-val="zh">
+        <span class="item-label">중국어</span>
+        <svg class="item-check" viewBox="0 0 24 24" fill="none">
+          <path d="M5 12l5 5L19 7" stroke="#14D8FF" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="list-item" data-val="gl">
+        <span class="item-label">갈라시아어</span>
+        <svg class="item-check" viewBox="0 0 24 24" fill="none">
+          <path d="M5 12l5 5L19 7" stroke="#14D8FF" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="list-item" data-val="el">
+        <span class="item-label">그리스어</span>
+        <svg class="item-check" viewBox="0 0 24 24" fill="none">
+          <path d="M5 12l5 5L19 7" stroke="#14D8FF" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="list-item" data-val="nl">
+        <span class="item-label">네덜란드어</span>
+        <svg class="item-check" viewBox="0 0 24 24" fill="none">
+          <path d="M5 12l5 5L19 7" stroke="#14D8FF" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="list-item" data-val="vi">
+        <span class="item-label">베트남어</span>
+        <svg class="item-check" viewBox="0 0 24 24" fill="none">
+          <path d="M5 12l5 5L19 7" stroke="#14D8FF" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div class="list-item" data-val="it">
+        <span class="item-label">이탈리아어</span>
+        <svg class="item-check" viewBox="0 0 24 24" fill="none">
+          <path d="M5 12l5 5L19 7" stroke="#14D8FF" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════ -->
+  <!-- SHEET 2: 자막 설정        -->
+  <!-- ══════════════════════════ -->
+  <div class="sheet sheet-top" id="sheet-settings">
+    <div class="sheet-hd">
+      <span class="sheet-title">자막 설정</span>
+    </div>
+    <div class="sheet-spacer"></div>
+    <div class="sheet-body">
+      <p class="sheet-desc">
+        iOS 기기에서는
+        <span class="clr-blue">설정 → 손쉬운 사용 → 자막 및 청각 장애인용 자막 → 스타일</span>에서
+        자막 스타일을 변경할 수 있습니다.
+      </p>
+    </div>
+  </div>
+
+</div><!-- .player -->
+
+<script>
+(function () {
+  'use strict';
+
+  const player      = document.getElementById('player');
+  const trigger     = document.getElementById('cc-trigger');
+  const sheetCC     = document.getElementById('sheet-cc');
+  const sheetSett   = document.getElementById('sheet-settings');
+  const openSettBtn = document.getElementById('open-settings-btn');
+  const subtitleList = document.getElementById('subtitle-list');
+
+  // 클릭 영역 위치값
+  const TRIGGER_LEFT   = 426;   // px
+  const TRIGGER_W      = 92;    // px
+  const TRIGGER_BOTTOM = 28;    // px (player 하단 기준)
+  const TRIGGER_H      = 20;    // px
+  const GAP            = 8;     // 클릭 영역과 시트 사이 간격
+  const SHEET_W        = 260;   // px
+  const SAFE           = 8;
+
+  // 자막 언어 시트 위치:
+  //   left   = 클릭 영역 우측 끝 + 8px
+  //   bottom = 클릭 영역 하단 기준 정렬
+  const CC_LEFT   = TRIGGER_LEFT + TRIGGER_W + GAP;  // 470px
+  const CC_BOTTOM = TRIGGER_BOTTOM;                   // 28px
+
+  let ccOpen   = false;
+  let settOpen = false;
+
+  /* ─── 자막 언어 시트 위치 세팅 ─── */
+  function placeCCSheet() {
+    sheetCC.style.bottom = CC_BOTTOM + 'px';
+    sheetCC.style.left   = CC_LEFT + 'px';
+    sheetCC.style.top    = 'auto';
+    sheetCC.style.right  = 'auto';
+  }
+
+  /* ─── 자막 설정 시트 위치: 자막 언어 시트 상단 기준, 우측 8px ─── */
+  function placeSettSheet() {
+    const pR  = player.getBoundingClientRect();
+    const ccR = sheetCC.getBoundingClientRect();
+    const top  = Math.round(ccR.top - pR.top);
+    let left = CC_LEFT + SHEET_W + GAP;
+    left = Math.min(left, pR.width - SHEET_W - SAFE);
+    left = Math.max(left, SAFE);
+    sheetSett.style.left   = left + 'px';
+    sheetSett.style.top    = top + 'px';
+    sheetSett.style.bottom = 'auto';
+    sheetSett.style.right  = 'auto';
+  }
+
+  /* ─── 트리거 클릭 → 자막 언어 시트 열기/닫기 ─── */
+  trigger.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (ccOpen) {
+      closeAll();
+    } else {
+      placeCCSheet();
+      void sheetCC.offsetWidth;
+      sheetCC.classList.add('sheet-in');
+      ccOpen = true;
+    }
+  });
+
+  /* ─── 자막 설정 버튼 ─── */
+  openSettBtn.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (settOpen) {
+      sheetSett.classList.remove('sheet-in');
+      openSettBtn.classList.remove('sett-active');
+      settOpen = false;
+    } else {
+      placeSettSheet();
+      void sheetSett.offsetWidth;
+      sheetSett.classList.add('sheet-in');
+      openSettBtn.classList.add('sett-active');
+      settOpen = true;
+    }
+  });
+
+  /* ─── 자막 항목 선택 ─── */
+  subtitleList.addEventListener('click', function (e) {
+    const item = e.target.closest('.list-item');
+    if (!item) return;
+    subtitleList.querySelectorAll('.list-item').forEach(el => el.classList.remove('selected'));
+    item.classList.add('selected');
+    e.stopPropagation();
+  });
+
+  /* ─── 외부 클릭 → 모두 닫기 ─── */
+  player.addEventListener('click', function (e) {
+    if (e.target.closest('.sheet') || e.target.closest('#cc-trigger')) return;
+    if (!ccOpen && !settOpen) return;
+    closeAll();
+  });
+
+  function closeAll() {
+    sheetCC.classList.remove('sheet-in');
+    sheetSett.classList.remove('sheet-in');
+    openSettBtn.classList.remove('sett-active');
+    ccOpen   = false;
+    settOpen = false;
+  }
+
+  /* 시트 내부 클릭 버블링 차단 */
+  [sheetCC, sheetSett].forEach(s => s.addEventListener('click', e => e.stopPropagation()));
+
+})();
+</script>
+</body>
+</html>
