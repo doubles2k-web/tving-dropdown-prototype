@@ -397,8 +397,18 @@ html, body {
     settOpen = false;
   }
 
-  /* 시트 내부 클릭 버블링 차단 */
-  [sheetCC, sheetSett].forEach(s => s.addEventListener('click', e => e.stopPropagation()));
+  /* 1depth 클릭 시 2depth 닫기 (자막 설정 버튼 제외) */
+  sheetCC.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (settOpen && !e.target.closest('#open-settings-btn')) {
+      sheetSett.classList.remove('sheet-in');
+      openSettBtn.classList.remove('sett-active');
+      settOpen = false;
+    }
+  });
+
+  /* 2depth 내부 클릭 버블링 차단 */
+  sheetSett.addEventListener('click', e => e.stopPropagation());
 
 })();
 </script>
